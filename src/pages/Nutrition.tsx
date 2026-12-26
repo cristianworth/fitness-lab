@@ -3,6 +3,8 @@ import {
   AlertCircle,
   Apple,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Pencil,
   Plus,
   Save,
@@ -11,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { dailyNutrients, mealNutrients } from '../domain';
+import { matchesSearch } from '../search';
 import type { Command, Food, Meal, Nutrients, PageProps } from '../types';
 
 const nutrientFields: [keyof Nutrients, string, string][] = [
@@ -34,6 +37,7 @@ export default function Nutrition({ state, dispatch, busy, day }: PageProps) {
   const [tab, setTab] = useState<'diary' | 'foods'>('diary');
   const [food, setFood] = useState<Food | null>(null);
   const [foodId, setFoodId] = useState('');
+  const [foodSearch, setFoodSearch] = useState('');
   const [quantity, setQuantity] = useState('');
   const [mealType, setMealType] = useState('Almoço');
   const [editing, setEditing] = useState<Meal | null>(null);
@@ -45,6 +49,12 @@ export default function Nutrition({ state, dispatch, busy, day }: PageProps) {
   const meals = state.meals.filter((meal) => meal.day === date);
   const summary = dailyNutrients(meals);
   const selectedFood = state.foods.find((item) => item.id === foodId);
+  function shiftDate(days: number) {
+    const next = new Date(`${date}T00:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + days);
+    const value = next.toISOString().slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value) && value >= '0001-01-01') setDate(value);
+  }
   async function execute(command: Command) {
     if (lock.current || busy) return false;
     lock.current = true;
@@ -89,18 +99,41 @@ export default function Nutrition({ state, dispatch, busy, day }: PageProps) {
                 {meals.length} {meals.length === 1 ? 'registro' : 'registros'} de consumo
               </p>
             </div>
-            <label className="date-control">
-              <CalendarDays size={18} />
-              <span className="sr-only">Data do diário alimentar</span>
-              <input
-                type="date"
-                required
-                value={date}
-                onChange={(event) => {
-                  if (event.target.value) setDate(event.target.value);
-                }}
-              />
-            </label>
+            <div className="date-navigation">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => shiftDate(-1)}
+                aria-label="Dia anterior"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              {date !== day && (
+                <button type="button" className="button secondary" onClick={() => setDate(day)}>
+                  Hoje
+                </button>
+              )}
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => shiftDate(1)}
+                aria-label="Próximo dia"
+              >
+                <ChevronRight size={18} />
+              </button>
+              <label className="date-control">
+                <CalendarDays size={18} />
+                <span className="sr-only">Data do diário alimentar</span>
+                <input
+                  type="date"
+                  required
+                  value={date}
+                  onChange={(event) => {
+                    if (event.target.value) setDate(event.target.value);
+                  }}
+                />
+              </label>
+            </div>
           </div>
           <div className="stats-grid nutrient-stats">
             {nutrientFields.map(([key, label, unit]) => (
@@ -167,17 +200,33 @@ export default function Nutrition({ state, dispatch, busy, day }: PageProps) {
                   }
                 }}
               >
-                <label className="field">
-                  <span>Alimento</span>
-                  <select required value={foodId} onChange={(e) => setFoodId(e.target.value)}>
-                    <option value="">Selecione um alimento</option>
-                    {state.foods.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name} ({item.unit})
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="field">
+                  {state.foods.length > 8 && (
+                    <label className="field">
+                      <span>Buscar alimento</span>
+                      <input
+                        type="search"
+                        value={foodSearch}
+                        onChange={(e) => setFoodSearch(e.target.value)}
+                      />
+                    </label>
+                  )}
+                  <label className="field">
+                    <span>Alimento</span>
+                    <select required value={foodId} onChange={(e) => setFoodId(e.target.value)}>
+                      <option value="">Selecione um alimento</option>
+                      {state.foods
+                        .filter(
+                          (item) => item.id === foodId || matchesSearch(item.name, foodSearch),
+                        )
+                        .map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name} ({item.unit})
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                </div>
                 <label className="field">
                   <span>Quantidade ({selectedFood?.unit ?? 'g ou ml'})</span>
                   <input
