@@ -201,7 +201,7 @@ export default function Nutrition({ state, dispatch, busy, day }: PageProps) {
                 }}
               >
                 <div className="field">
-                  {state.foods.length > 8 && (
+                  {(state.foods.length > 8 || foodSearch.length > 0) && (
                     <label className="field">
                       <span>Buscar alimento</span>
                       <input

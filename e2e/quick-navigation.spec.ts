@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 
 test('diary navigation and native selectors support search', async ({ page }) => {
@@ -40,4 +42,61 @@ test('diary navigation and native selectors support search', async ({ page }) =>
   await expect(page.locator('.routine-editor-list strong')).toHaveText(
     'Eleva\u00e7\u00e3o p\u00e9lvica com barra',
   );
+});
+
+test('search input stays visible and clearable when catalog shrinks to 8 or fewer items', async ({
+  context,
+  page,
+}) => {
+  const demoState = JSON.parse(
+    await readFile(resolve('public/demo/fitness-lab-demo.json'), 'utf8'),
+  );
+  const smallBackup = {
+    ...demoState,
+    foods: demoState.foods.slice(0, 2),
+    meals: [],
+    exercises: demoState.exercises.slice(0, 2),
+    routines: [],
+    sessions: [],
+  };
+
+  await page.goto('/');
+  await page
+    .getByRole('button', { name: 'Experimentar demonstra\u00e7\u00e3o', exact: true })
+    .click();
+  await page
+    .getByRole('navigation', { name: 'Navega\u00e7\u00e3o principal' })
+    .getByRole('button', { name: 'Alimenta\u00e7\u00e3o', exact: true })
+    .click();
+
+  const foodSearch = page.getByLabel('Buscar alimento');
+  await foodSearch.fill('FEIJAO');
+  const food = page.getByRole('combobox', { name: 'Alimento', exact: true });
+  await expect(food.locator('option')).toHaveCount(2);
+
+  const secondPage = await context.newPage();
+  await secondPage.goto('/');
+  await secondPage
+    .getByRole('button', { name: 'Experimentar demonstra\u00e7\u00e3o', exact: true })
+    .click();
+  await secondPage
+    .getByRole('navigation', { name: 'Navega\u00e7\u00e3o principal' })
+    .getByRole('button', { name: 'Seus dados', exact: true })
+    .click();
+  await secondPage.getByLabel('Selecionar arquivo de backup', { exact: true }).setInputFiles({
+    name: 'small-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(smallBackup)),
+  });
+  await secondPage
+    .getByRole('region', { name: 'Confirmar restaura\u00e7\u00e3o', exact: true })
+    .getByRole('button', { name: 'Substituir dados e restaurar', exact: true })
+    .click();
+  await secondPage.close();
+
+  await expect(foodSearch).toBeVisible();
+  await expect(foodSearch).toHaveValue('FEIJAO');
+  await foodSearch.fill('');
+  await expect(foodSearch).toHaveCount(0);
+  await expect(food.locator('option')).toHaveCount(3);
 });

@@ -702,7 +702,7 @@ export default function Workouts({ state, dispatch, busy }: PageProps) {
                   </div>
                 ))}
               </div>
-              {state.exercises.length > 8 && (
+              {(state.exercises.length > 8 || exerciseSearch.length > 0) && (
                 <label className="field">
                   <span>Buscar exercício</span>
                   <input
