@@ -28,6 +28,8 @@ import Nutrition from './pages/Nutrition';
 import History from './pages/History';
 
 type Page = 'today' | 'workouts' | 'nutrition' | 'history' | 'data';
+// Matches the CSS @media (max-width: 820px) breakpoint where .sidebar becomes a bottom bar.
+const MOBILE_NAV_QUERY = '(max-width: 820px)';
 const navigation = [
   { id: 'today' as const, label: 'Hoje', icon: LayoutDashboard },
   { id: 'workouts' as const, label: 'Treinos', icon: Dumbbell },
@@ -480,6 +482,9 @@ export default function App() {
   const [loadError, setLoadError] = useState('');
   const [toast, setToast] = useState<{ text: string; error: boolean } | null>(null);
   const [clock, setClock] = useState(Date.now());
+  const [mobileNav, setMobileNav] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(MOBILE_NAV_QUERY).matches,
+  );
   const lock = useRef(false);
   const generation = useRef(0);
   const channel = useRef<BroadcastChannel | null>(null);
@@ -531,6 +536,13 @@ export default function App() {
       channel.current = null;
     };
   }, [refresh]);
+  useEffect(() => {
+    const media = window.matchMedia(MOBILE_NAV_QUERY);
+    const update = () => setMobileNav(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
   const perform = useCallback(
     async (task: () => Promise<AppState>, message: string): Promise<boolean> => {
       if (lock.current) return false;
@@ -586,50 +598,53 @@ export default function App() {
     window.location.assign(destination.href);
   };
   const props: PageProps | null = state ? { state, dispatch, busy, day } : null;
+  const sidebar = (
+    <aside className="sidebar">
+      <a
+        className="brand"
+        href="#"
+        onClick={(event) => {
+          event.preventDefault();
+          setPage('today');
+        }}
+      >
+        <img
+          className="brand-mark"
+          src={`${import.meta.env.BASE_URL}brand/fitness-lab-symbol.svg`}
+          width="48"
+          height="48"
+          alt=""
+        />
+        <span>
+          <span className="brand-name">Fitness Lab</span>
+          <small>Diário de treino</small>
+        </span>
+      </a>
+      <nav aria-label="Navegação principal">
+        {navigation.map((item) => (
+          <button
+            key={item.id}
+            className={`nav-link ${page === item.id ? 'active' : ''}`}
+            aria-current={page === item.id ? 'page' : undefined}
+            onClick={() => setPage(item.id)}
+          >
+            <item.icon size={21} />
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="sidebar-bottom">
+        <span className="local-indicator" /> Salvo neste dispositivo
+        <small>Fitness Lab · v{__APP_VERSION__}</small>
+      </div>
+    </aside>
+  );
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main">
         Pular para o conteúdo
       </a>
-      <aside className="sidebar">
-        <a
-          className="brand"
-          href="#"
-          onClick={(event) => {
-            event.preventDefault();
-            setPage('today');
-          }}
-        >
-          <img
-            className="brand-mark"
-            src={`${import.meta.env.BASE_URL}brand/fitness-lab-symbol.svg`}
-            width="48"
-            height="48"
-            alt=""
-          />
-          <span>
-            <span className="brand-name">Fitness Lab</span>
-            <small>Diário de treino</small>
-          </span>
-        </a>
-        <nav aria-label="Navegação principal">
-          {navigation.map((item) => (
-            <button
-              key={item.id}
-              className={`nav-link ${page === item.id ? 'active' : ''}`}
-              aria-current={page === item.id ? 'page' : undefined}
-              onClick={() => setPage(item.id)}
-            >
-              <item.icon size={21} />
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <span className="local-indicator" /> Salvo neste dispositivo
-          <small>Fitness Lab · v{__APP_VERSION__}</small>
-        </div>
-      </aside>
+      {!mobileNav && sidebar}
       <main className="main-content" id="main">
         <a
           className="mobile-brand"
@@ -748,6 +763,7 @@ export default function App() {
           </>
         )}
       </main>
+      {mobileNav && sidebar}
       {toast && (
         <div
           className={`toast ${toast.error ? 'error' : ''}`}
