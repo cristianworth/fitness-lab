@@ -1072,6 +1072,15 @@ tr:last-child td {
 .finish-panel > .button {
   flex-shrink: 0;
 }
+.date-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.date-navigation .button {
+  padding: 8px 10px;
+}
 .date-control {
   display: flex;
   align-items: center;
