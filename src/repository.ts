@@ -12,8 +12,11 @@ const databases: Partial<Record<DataMode, Promise<IDBPDatabase>>> = {};
 
 function getDatabase(mode: DataMode): Promise<IDBPDatabase> {
   databases[mode] ??= openDB(databaseNames[mode], 1, {
-    upgrade(db) {
-      db.createObjectStore('state');
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1 && !db.objectStoreNames.contains('state')) db.createObjectStore('state');
+    },
+    blocked() {
+      console.warn('Atualização do banco bloqueada. Feche as outras abas do Fitness Lab.');
     },
     blocking() {
       void closeDatabase(mode);

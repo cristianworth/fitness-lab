@@ -338,6 +338,15 @@ describe('dates and backup validation', () => {
     expect(JSON.stringify(state)).toBe(original);
   });
 
+  it.each(['__proto__', 'constructor', 'prototype'])(
+    'rejects unsafe key %s at any depth without polluting Object.prototype',
+    (key) => {
+      const backup = `{"nested":[{"${key}":{"polluted":true}}]}`;
+      expect(() => parseBackup(backup)).toThrow(/chave não permitida/);
+      expect(Object.prototype).not.toHaveProperty('polluted');
+    },
+  );
+
   it('roundtrips compact Unicode JSON at the exact UTF-8 limit and rejects one extra byte', () => {
     const state = stateAtBackupLimit(MAX_BACKUP_BYTES);
     const serialized = serializeBackup(state);

@@ -413,6 +413,16 @@ export function parseBackup(text: string): AppState {
   } catch {
     throw new Error('Backup inválido: o arquivo precisa conter JSON válido.');
   }
+  const pending: unknown[] = [input];
+  while (pending.length > 0) {
+    const value = pending.pop();
+    if (value === null || typeof value !== 'object') continue;
+    for (const [key, child] of Object.entries(value)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype')
+        throw new Error('Backup inválido: contém uma chave não permitida.');
+      if (child !== null && typeof child === 'object') pending.push(child);
+    }
+  }
   return parse(stateSchema, input);
 }
 

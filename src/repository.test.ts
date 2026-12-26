@@ -6,6 +6,11 @@ import { stateAtBackupLimit } from './data/backup-fixture.test-helper';
 import { closeDatabase, execute, loadState, restoreState } from './repository';
 import type { AppState, Command } from './types';
 
+vi.mock('idb', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('idb')>();
+  return { ...actual, openDB: vi.fn(actual.openDB) };
+});
+
 async function clearDatabase() {
   await closeDatabase();
   await deleteDB('fitness-lab');
@@ -20,6 +25,28 @@ const exercise: Command = {
 };
 
 describe('IndexedDB repository', () => {
+  it('does not recreate an existing store during an upgrade and reports blocked upgrades', async () => {
+    const createObjectStore = vi.fn();
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failure = new Error('simulated open failure');
+    vi.mocked(openDB).mockImplementationOnce((_name, _version, callbacks) => {
+      const db = {
+        objectStoreNames: { contains: () => true },
+        createObjectStore,
+      } as unknown as Parameters<NonNullable<NonNullable<typeof callbacks>['upgrade']>>[0];
+      callbacks?.upgrade?.(db, 0, 1, {} as never, {} as never);
+      callbacks?.blocked?.(0, 1, {} as IDBVersionChangeEvent);
+      return Promise.reject(failure);
+    });
+    try {
+      await expect(loadState()).rejects.toBe(failure);
+      expect(createObjectStore).not.toHaveBeenCalled();
+      expect(warning).toHaveBeenCalledOnce();
+    } finally {
+      warning.mockRestore();
+    }
+  });
+
   it('returns an empty state on first launch and persists committed changes after reopening', async () => {
     expect(await loadState()).toEqual(createInitialState());
     const saved = await execute(exercise);
