@@ -1474,6 +1474,10 @@ tr:last-child td {
   }
 }
 @media (max-width: 820px) {
+  .icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
   .app-shell {
     display: block;
   }

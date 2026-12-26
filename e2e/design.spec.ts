@@ -75,3 +75,34 @@ test('visual identity works with demo records, keyboard navigation and local ass
     }
   }
 });
+
+test('mobile focus reaches content before navigation and icon targets are at least 44px', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile');
+  await page.goto('/?mode=demo');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Pular para o conteúdo' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('main .mobile-brand')).toBeFocused();
+
+  for (const width of [320, 820]) {
+    await page.setViewportSize({ width, height: 740 });
+    for (const name of ['Hoje', 'Treinos', 'Alimentação', 'Evolução', 'Seus dados']) {
+      await page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
+      const sizes = await page.locator('.icon-button:visible').evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { width, height } = button.getBoundingClientRect();
+          return { width, height };
+        }),
+      );
+      for (const size of sizes) {
+        expect(size.width, `${width}px: ${name}`).toBeGreaterThanOrEqual(44);
+        expect(size.height, `${width}px: ${name}`).toBeGreaterThanOrEqual(44);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+    }
+  }
+});
