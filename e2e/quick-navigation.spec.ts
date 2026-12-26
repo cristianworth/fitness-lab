@@ -53,7 +53,9 @@ test('search input stays visible and clearable when catalog shrinks to 8 or fewe
   );
   const smallBackup = {
     ...demoState,
-    foods: demoState.foods.slice(0, 2),
+    foods: demoState.foods
+      .filter((item: { name: string }) => !item.name.includes('Feij'))
+      .slice(0, 2),
     meals: [],
     exercises: demoState.exercises.slice(0, 2),
     routines: [],
@@ -88,12 +90,17 @@ test('search input stays visible and clearable when catalog shrinks to 8 or fewe
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(smallBackup)),
   });
-  await secondPage
-    .getByRole('region', { name: 'Confirmar restaura\u00e7\u00e3o', exact: true })
+  const confirmation = secondPage.getByRole('region', {
+    name: 'Confirmar restaura\u00e7\u00e3o',
+    exact: true,
+  });
+  await confirmation
     .getByRole('button', { name: 'Substituir dados e restaurar', exact: true })
     .click();
+  await expect(confirmation).toHaveCount(0);
   await secondPage.close();
 
+  await expect(food.locator('option')).toHaveCount(1);
   await expect(foodSearch).toBeVisible();
   await expect(foodSearch).toHaveValue('FEIJAO');
   await foodSearch.fill('');
