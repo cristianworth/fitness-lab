@@ -76,7 +76,7 @@ test('visual identity works with demo records, keyboard navigation and local ass
   }
 });
 
-test('desktop focus reaches sidebar before main and mobile icon targets are at least 44px', async ({
+test('focus order matches visual layout on desktop and mobile, and mobile icon targets are at least 44px', async ({
   page,
 }, testInfo) => {
   await page.goto('/?mode=demo');
@@ -89,8 +89,23 @@ test('desktop focus reaches sidebar before main and mobile icon targets are at l
     return;
   }
 
+  await page.keyboard.press('Tab');
+  await expect(page.locator('main .mobile-brand')).toBeFocused();
+
   for (const width of [320, 820]) {
     await page.setViewportSize({ width, height: 740 });
+    expect(
+      await page.evaluate(() => {
+        const main = document.querySelector('main.main-content');
+        const sidebar = document.querySelector('aside.sidebar');
+        return Boolean(
+          main &&
+          sidebar &&
+          main.compareDocumentPosition(sidebar) & Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+      }),
+      `${width}px: sidebar follows main in DOM`,
+    ).toBe(true);
     for (const name of ['Hoje', 'Treinos', 'Alimentação', 'Evolução', 'Seus dados']) {
       await page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
       const sizes = await page.locator('.icon-button:visible').evaluateAll((buttons) =>
