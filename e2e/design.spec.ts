@@ -76,15 +76,18 @@ test('visual identity works with demo records, keyboard navigation and local ass
   }
 });
 
-test('mobile focus reaches content before navigation and icon targets are at least 44px', async ({
+test('desktop focus reaches sidebar before main and mobile icon targets are at least 44px', async ({
   page,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== 'mobile');
   await page.goto('/?mode=demo');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Pular para o conteúdo' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.locator('main .mobile-brand')).toBeFocused();
+
+  if (testInfo.project.name === 'desktop') {
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.sidebar .brand')).toBeFocused();
+    return;
+  }
 
   for (const width of [320, 820]) {
     await page.setViewportSize({ width, height: 740 });

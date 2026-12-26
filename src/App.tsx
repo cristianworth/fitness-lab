@@ -591,6 +591,45 @@ export default function App() {
       <a className="skip-link" href="#main">
         Pular para o conteúdo
       </a>
+      <aside className="sidebar">
+        <a
+          className="brand"
+          href="#"
+          onClick={(event) => {
+            event.preventDefault();
+            setPage('today');
+          }}
+        >
+          <img
+            className="brand-mark"
+            src={`${import.meta.env.BASE_URL}brand/fitness-lab-symbol.svg`}
+            width="48"
+            height="48"
+            alt=""
+          />
+          <span>
+            <span className="brand-name">Fitness Lab</span>
+            <small>Diário de treino</small>
+          </span>
+        </a>
+        <nav aria-label="Navegação principal">
+          {navigation.map((item) => (
+            <button
+              key={item.id}
+              className={`nav-link ${page === item.id ? 'active' : ''}`}
+              aria-current={page === item.id ? 'page' : undefined}
+              onClick={() => setPage(item.id)}
+            >
+              <item.icon size={21} />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <span className="local-indicator" /> Salvo neste dispositivo
+          <small>Fitness Lab · v{__APP_VERSION__}</small>
+        </div>
+      </aside>
       <main className="main-content" id="main">
         <a
           className="mobile-brand"
@@ -709,45 +748,6 @@ export default function App() {
           </>
         )}
       </main>
-      <aside className="sidebar">
-        <a
-          className="brand"
-          href="#"
-          onClick={(event) => {
-            event.preventDefault();
-            setPage('today');
-          }}
-        >
-          <img
-            className="brand-mark"
-            src={`${import.meta.env.BASE_URL}brand/fitness-lab-symbol.svg`}
-            width="48"
-            height="48"
-            alt=""
-          />
-          <span>
-            <span className="brand-name">Fitness Lab</span>
-            <small>Diário de treino</small>
-          </span>
-        </a>
-        <nav aria-label="Navegação principal">
-          {navigation.map((item) => (
-            <button
-              key={item.id}
-              className={`nav-link ${page === item.id ? 'active' : ''}`}
-              aria-current={page === item.id ? 'page' : undefined}
-              onClick={() => setPage(item.id)}
-            >
-              <item.icon size={21} />
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <span className="local-indicator" /> Salvo neste dispositivo
-          <small>Fitness Lab · v{__APP_VERSION__}</small>
-        </div>
-      </aside>
       {toast && (
         <div
           className={`toast ${toast.error ? 'error' : ''}`}
