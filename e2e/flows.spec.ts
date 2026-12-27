@@ -317,6 +317,48 @@ test('rest timer handles presets, start, pause, reset and clock jumps during an 
   await expect(display).toHaveText(/^00:(2[5-9]|30)$/);
 });
 
+test('overlapping tabs completing the same set start only one rest timer', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await createWorkout(page);
+  const other = await context.newPage();
+  await other.goto('/');
+  await navigate(other, 'Treinos');
+  for (const tab of [page, other]) {
+    await tab.getByLabel('Repetições da série 1', { exact: true }).fill('10');
+    await tab.getByLabel('Carga em kg da série 1', { exact: true }).fill('20');
+    await tab
+      .locator('.rest-timer')
+      .getByLabel('Iniciar ao concluir série', { exact: true })
+      .check();
+  }
+  await Promise.all([
+    page.getByRole('button', { name: 'Concluir', exact: true }).first().click(),
+    other.getByRole('button', { name: 'Concluir', exact: true }).first().click(),
+  ]);
+  await expect(page.getByRole('button', { name: 'Feita', exact: true })).toHaveCount(1);
+  await expect(other.getByRole('button', { name: 'Feita', exact: true })).toHaveCount(1);
+  const pauseIn = (tab: Page) =>
+    tab.locator('.rest-timer').getByRole('button', { name: 'Pausar', exact: true });
+  const startIn = (tab: Page) =>
+    tab.locator('.rest-timer').getByRole('button', { name: 'Iniciar', exact: true });
+  await expect
+    .poll(
+      async () =>
+        Number(await pauseIn(page).isEnabled()) + Number(await pauseIn(other).isEnabled()),
+    )
+    .toBe(1);
+  const running = (await pauseIn(page).isEnabled()) ? page : other;
+  const idle = running === page ? other : page;
+  await expect(startIn(idle)).toBeEnabled();
+  await expect(pauseIn(idle)).toBeDisabled();
+  await expect(idle.locator('.rest-timer-clock')).toHaveText('01:00');
+  await expect(startIn(running)).toBeDisabled();
+  await expect(pauseIn(running)).toBeEnabled();
+});
+
 test('main screens and workout editor have no detected WCAG A or AA violations', async ({
   page,
 }) => {

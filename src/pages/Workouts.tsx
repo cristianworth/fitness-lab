@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, Dumbbell, Pencil, Play, Plus, Save, X } from 'lucide-react';
+import { loadState } from '../repository';
 import type { Command, Exercise, PageProps, Routine, RoutineItem, WorkoutSet } from '../types';
 
 const blankExercise = (): Exercise => ({
@@ -470,15 +471,37 @@ export default function Workouts({ state, dispatch, busy }: PageProps) {
                       bodyweight={item.bodyweight}
                       disabled={disabled}
                       save={async (updated) => {
-                        const saved = await execute({
-                          type: 'saveSet',
-                          sessionId: active.id,
-                          exerciseIndex,
-                          set: updated,
-                        });
-                        if (saved && !set.completed && updated.completed)
-                          setRestSignal((count) => count + 1);
-                        return saved;
+                        const mode =
+                          new URLSearchParams(window.location.search).get('mode') === 'demo'
+                            ? 'demo'
+                            : 'personal';
+                        const sessionId = active.id;
+                        const persist = async () => {
+                          let wasCompleted = true;
+                          try {
+                            const persisted = await loadState(mode);
+                            wasCompleted =
+                              persisted.sessions
+                                .find((session) => session.id === sessionId)
+                                ?.exercises[exerciseIndex]?.sets.find(
+                                  (candidate) => candidate.id === updated.id,
+                                )?.completed ?? true;
+                          } catch {
+                            // Without a confirmed persisted transition, keep auto-start off.
+                          }
+                          const saved = await execute({
+                            type: 'saveSet',
+                            sessionId,
+                            exerciseIndex,
+                            set: updated,
+                          });
+                          if (saved && updated.completed && !wasCompleted)
+                            setRestSignal((count) => count + 1);
+                          return saved;
+                        };
+                        return navigator.locks
+                          ? navigator.locks.request(`fitness-lab-save-set-${mode}`, persist)
+                          : persist();
                       }}
                     />
                   ))}
