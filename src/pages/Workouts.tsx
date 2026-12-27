@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, Dumbbell, Pencil, Play, Plus, Save, X } from 'lucide-react';
 import { loadState } from '../repository';
 import type { Command, Exercise, PageProps, Routine, RoutineItem, WorkoutSet } from '../types';
+import { matchesSearch } from '../search';
 
 const blankExercise = (): Exercise => ({
   id: crypto.randomUUID(),
@@ -276,6 +277,7 @@ function RestTimer({ autoStartSignal }: { autoStartSignal: number }) {
 }
 
 export default function Workouts({ state, dispatch, busy }: PageProps) {
+  const [exerciseSearch, setExerciseSearch] = useState('');
   const [tab, setTab] = useState<'sessions' | 'routines' | 'exercises'>('sessions');
   const [exercise, setExercise] = useState<Exercise | null>(null);
   const [routine, setRoutine] = useState<Routine | null>(null);
@@ -843,6 +845,16 @@ export default function Workouts({ state, dispatch, busy }: PageProps) {
                   </div>
                 ))}
               </div>
+              {(state.exercises.length > 8 || exerciseSearch.length > 0) && (
+                <label className="field">
+                  <span>Buscar exercício</span>
+                  <input
+                    type="search"
+                    value={exerciseSearch}
+                    onChange={(e) => setExerciseSearch(e.target.value)}
+                  />
+                </label>
+              )}
               <label className="field">
                 <span>Adicionar exercício</span>
                 <select
@@ -861,7 +873,9 @@ export default function Workouts({ state, dispatch, busy }: PageProps) {
                   <option value="">Selecione um exercício</option>
                   {state.exercises
                     .filter(
-                      (item) => !routine.exercises.some((entry) => entry.exerciseId === item.id),
+                      (item) =>
+                        !routine.exercises.some((entry) => entry.exerciseId === item.id) &&
+                        matchesSearch(item.name, exerciseSearch),
                     )
                     .map((item) => (
                       <option value={item.id} key={item.id}>
