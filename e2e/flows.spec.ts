@@ -280,6 +280,41 @@ test('rest timer handles presets, start, pause, reset and clock jumps during an 
     (window as unknown as { advanceClock: (ms: number) => void }).advanceClock(30_000),
   );
   await expect(display).toHaveText(/^00:(2[5-9]|30)$/);
+
+  await pause.click();
+  await expect(start).toBeEnabled();
+  await page.getByLabel('Repetições da série 2', { exact: true }).fill('10');
+  await page.getByLabel('Carga em kg da série 2', { exact: true }).fill('20');
+  await page.getByRole('button', { name: 'Concluir', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Feita', exact: true })).toHaveCount(2);
+  await expect(display).toHaveText(/^(01:00|00:59)$/);
+  await page.evaluate(() =>
+    (window as unknown as { advanceClock: (ms: number) => void }).advanceClock(30_000),
+  );
+  await expect(display).toHaveText(/^00:(2[5-9]|30)$/);
+
+  await reset.click();
+  await expect(display).toHaveText('01:00');
+  await page.getByRole('button', { name: 'Feita', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Feita', exact: true })).toHaveCount(2);
+  await page.waitForTimeout(400);
+  await expect(start).toBeEnabled();
+  await expect(pause).toBeDisabled();
+  await expect(display).toHaveText('01:00');
+
+  await page.getByRole('button', { name: 'Salvar rascunho da série 1', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Concluir', exact: true }).first()).toBeVisible();
+  await page.waitForTimeout(400);
+  await expect(start).toBeEnabled();
+  await expect(pause).toBeDisabled();
+  await expect(display).toHaveText('01:00');
+
+  await page.getByRole('button', { name: 'Concluir', exact: true }).first().click();
+  await expect(pause).toBeEnabled();
+  await page.evaluate(() =>
+    (window as unknown as { advanceClock: (ms: number) => void }).advanceClock(30_000),
+  );
+  await expect(display).toHaveText(/^00:(2[5-9]|30)$/);
 });
 
 test('main screens and workout editor have no detected WCAG A or AA violations', async ({

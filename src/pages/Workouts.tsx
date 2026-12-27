@@ -191,12 +191,12 @@ function RestTimer({ autoStartSignal }: { autoStartSignal: number }) {
   useEffect(() => {
     if (handledSignal.current === autoStartSignal) return;
     handledSignal.current = autoStartSignal;
-    if (!autoStart || endsAt !== null) return;
-    const base = remaining > 0 ? remaining : preset * 1000;
+    if (!autoStart) return;
+    const base = preset * 1000;
     setAnnouncement('');
     setRemaining(base);
     setEndsAt(Date.now() + base);
-  }, [autoStartSignal, autoStart, endsAt, remaining, preset]);
+  }, [autoStartSignal, autoStart, preset]);
   function startTimer() {
     setAnnouncement('');
     const base = remaining > 0 ? remaining : preset * 1000;
@@ -476,7 +476,8 @@ export default function Workouts({ state, dispatch, busy }: PageProps) {
                           exerciseIndex,
                           set: updated,
                         });
-                        if (saved && updated.completed) setRestSignal((count) => count + 1);
+                        if (saved && !set.completed && updated.completed)
+                          setRestSignal((count) => count + 1);
                         return saved;
                       }}
                     />
