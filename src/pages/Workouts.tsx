@@ -159,11 +159,127 @@ function SetRow({
   );
 }
 
+const restPresets = [60, 90, 120] as const;
+
+function formatRest(ms: number) {
+  const totalSeconds = Math.ceil(ms / 1000);
+  return `${String(Math.floor(totalSeconds / 60)).padStart(2, '0')}:${String(totalSeconds % 60).padStart(2, '0')}`;
+}
+
+function RestTimer({ autoStartSignal }: { autoStartSignal: number }) {
+  const [preset, setPreset] = useState<number>(60);
+  const [remaining, setRemaining] = useState(60_000);
+  const [endsAt, setEndsAt] = useState<number | null>(null);
+  const [autoStart, setAutoStart] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const handledSignal = useRef(autoStartSignal);
+  const running = endsAt !== null;
+  useEffect(() => {
+    if (endsAt === null) return;
+    const tick = () => {
+      const left = Math.max(0, endsAt - Date.now());
+      setRemaining(left);
+      if (left <= 0) {
+        setEndsAt(null);
+        setAnnouncement('Descanso concluído.');
+      }
+    };
+    tick();
+    const interval = window.setInterval(tick, 250);
+    return () => window.clearInterval(interval);
+  }, [endsAt]);
+  useEffect(() => {
+    if (handledSignal.current === autoStartSignal) return;
+    handledSignal.current = autoStartSignal;
+    if (!autoStart || endsAt !== null) return;
+    const base = remaining > 0 ? remaining : preset * 1000;
+    setAnnouncement('');
+    setRemaining(base);
+    setEndsAt(Date.now() + base);
+  }, [autoStartSignal, autoStart, endsAt, remaining, preset]);
+  function startTimer() {
+    setAnnouncement('');
+    const base = remaining > 0 ? remaining : preset * 1000;
+    setRemaining(base);
+    setEndsAt(Date.now() + base);
+  }
+  function pauseTimer() {
+    if (endsAt === null) return;
+    const left = Math.max(0, endsAt - Date.now());
+    setEndsAt(null);
+    setRemaining(left);
+    if (left <= 0) setAnnouncement('Descanso concluído.');
+  }
+  function resetTimer(seconds = preset) {
+    setEndsAt(null);
+    setRemaining(seconds * 1000);
+    setAnnouncement('');
+  }
+  const display = formatRest(remaining);
+  return (
+    <section className="rest-timer" aria-label="Cronômetro de descanso">
+      <div className="rest-timer-header">
+        <div>
+          <h3>Descanso entre séries</h3>
+          <p>O tempo continua correto mesmo se você trocar de aba.</p>
+        </div>
+        <div
+          className="rest-timer-clock"
+          role="timer"
+          aria-live="off"
+          aria-label={`Tempo restante: ${display}`}
+        >
+          {display}
+        </div>
+      </div>
+      <div className="rest-timer-presets" role="group" aria-label="Duração do descanso">
+        {restPresets.map((seconds) => (
+          <button
+            key={seconds}
+            type="button"
+            className={preset === seconds ? 'rest-preset active' : 'rest-preset'}
+            aria-pressed={preset === seconds}
+            onClick={() => {
+              setPreset(seconds);
+              resetTimer(seconds);
+            }}
+          >
+            {seconds}s
+          </button>
+        ))}
+      </div>
+      <div className="rest-timer-controls">
+        <button type="button" className="button primary" disabled={running} onClick={startTimer}>
+          Iniciar
+        </button>
+        <button type="button" className="button secondary" disabled={!running} onClick={pauseTimer}>
+          Pausar
+        </button>
+        <button type="button" className="button text-button" onClick={() => resetTimer()}>
+          Zerar
+        </button>
+      </div>
+      <label className="check-field rest-timer-auto">
+        <input
+          type="checkbox"
+          checked={autoStart}
+          onChange={(event) => setAutoStart(event.target.checked)}
+        />
+        <span>Iniciar ao concluir série</span>
+      </label>
+      <p className="rest-timer-announcement" role="status" aria-live="polite">
+        {announcement}
+      </p>
+    </section>
+  );
+}
+
 export default function Workouts({ state, dispatch, busy }: PageProps) {
   const [tab, setTab] = useState<'sessions' | 'routines' | 'exercises'>('sessions');
   const [exercise, setExercise] = useState<Exercise | null>(null);
   const [routine, setRoutine] = useState<Routine | null>(null);
   const [pending, setPending] = useState(false);
+  const [restSignal, setRestSignal] = useState(0);
   const [unsaved, setUnsaved] = useState<Set<string>>(new Set());
   const [externalNotice, setExternalNotice] = useState('');
   const lock = useRef(false);
@@ -318,6 +434,7 @@ export default function Workouts({ state, dispatch, busy }: PageProps) {
               Preencha cada série e toque em Concluir. O ícone de salvar guarda um rascunho. Vazio
               significa desconhecido; 0 kg indica nenhuma carga externa.
             </p>
+            <RestTimer autoStartSignal={restSignal} />
             {active.exercises.map((item, exerciseIndex) => (
               <section className="card exercise-card" key={`${active.id}-${exerciseIndex}`}>
                 <div className="section-title">
@@ -352,14 +469,16 @@ export default function Workouts({ state, dispatch, busy }: PageProps) {
                       index={index}
                       bodyweight={item.bodyweight}
                       disabled={disabled}
-                      save={(updated) =>
-                        execute({
+                      save={async (updated) => {
+                        const saved = await execute({
                           type: 'saveSet',
                           sessionId: active.id,
                           exerciseIndex,
                           set: updated,
-                        })
-                      }
+                        });
+                        if (saved && updated.completed) setRestSignal((count) => count + 1);
+                        return saved;
+                      }}
                     />
                   ))}
                 </div>
