@@ -1052,6 +1052,72 @@ tr:last-child td {
 .exercise-card > .text-button {
   margin-top: 13px;
 }
+.rest-timer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px;
+  border: 1px solid #bcbce0;
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.rest-timer-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.rest-timer-header h3 {
+  margin: 0 0 4px;
+}
+.rest-timer-header p {
+  font-size: 13px;
+}
+.rest-timer-clock {
+  min-width: 84px;
+  color: var(--cobalt);
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 38px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: right;
+}
+.rest-timer-presets,
+.rest-timer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rest-preset {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #8c8ec5;
+  border-radius: 5px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rest-preset.active {
+  border-color: var(--cobalt);
+  background: #ebecff;
+  color: var(--cobalt);
+}
+.rest-timer-controls .button {
+  min-height: 44px;
+}
+.rest-timer-auto {
+  align-items: center;
+  font-size: 14px;
+}
+.rest-timer-announcement {
+  color: #245c37;
+  font-size: 14px;
+  font-weight: 600;
+}
 .finish-panel {
   display: flex;
   align-items: center;
@@ -1870,6 +1936,37 @@ tr:last-child td {
   .set-conflict {
     margin-top: 0;
     font-size: 13px;
+  }
+  .rest-timer {
+    gap: 12px;
+    padding: 16px 14px;
+  }
+  .rest-timer-header {
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .rest-timer-clock {
+    min-width: 78px;
+    font-size: 34px;
+  }
+  .rest-timer-presets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rest-preset {
+    min-width: 0;
+    padding: 8px 6px;
+  }
+  .rest-timer-controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rest-timer-controls .button {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 10px 6px;
+    font-size: 14px;
   }
   .finish-panel {
     flex-direction: column;

@@ -206,6 +206,159 @@ test('series synchronize between tabs and detect conflicting local drafts', asyn
   await expect(other.getByRole('heading', { name: 'Evolução', exact: true })).toBeVisible();
 });
 
+test('rest timer handles presets, start, pause, reset and clock jumps during an active workout', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    const realNow = Date.now.bind(Date);
+    let offset = 0;
+    (window as unknown as { advanceClock: (ms: number) => void }).advanceClock = (ms) => {
+      offset += ms;
+    };
+    Date.now = () => realNow() + offset;
+  });
+  await createWorkout(page);
+  const timer = page.locator('.rest-timer');
+  const display = timer.locator('.rest-timer-clock');
+  const start = timer.getByRole('button', { name: 'Iniciar', exact: true });
+  const pause = timer.getByRole('button', { name: 'Pausar', exact: true });
+  const reset = timer.getByRole('button', { name: 'Zerar', exact: true });
+  const status = timer.getByRole('status');
+
+  await expect(timer).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await expect(display).toHaveText('01:00');
+  await timer.getByRole('button', { name: '90s', exact: true }).click();
+  await expect(display).toHaveText('01:30');
+  await timer.getByRole('button', { name: '120s', exact: true }).click();
+  await expect(display).toHaveText('02:00');
+  await timer.getByRole('button', { name: '60s', exact: true }).click();
+  await expect(display).toHaveText('01:00');
+  await expect(start).toBeEnabled();
+  await expect(pause).toBeDisabled();
+
+  await start.click();
+  await expect(start).toBeDisabled();
+  await expect(pause).toBeEnabled();
+  await page.evaluate(() =>
+    (window as unknown as { advanceClock: (ms: number) => void }).advanceClock(30_000),
+  );
+  await expect(display).toHaveText(/^00:(2[5-9]|30)$/);
+  await expect(status).toHaveText('');
+
+  await pause.click();
+  await expect(start).toBeEnabled();
+  const paused = await display.textContent();
+  await page.evaluate(() =>
+    (window as unknown as { advanceClock: (ms: number) => void }).advanceClock(45_000),
+  );
+  await page.waitForTimeout(700);
+  await expect(display).toHaveText(paused ?? '');
+
+  await start.click();
+  await page.evaluate(() =>
+    (window as unknown as { advanceClock: (ms: number) => void }).advanceClock(45_000),
+  );
+  await expect(display).toHaveText('00:00');
+  await expect(status).toHaveText('Descanso concluído.');
+  await expect(start).toBeEnabled();
+
+  await reset.click();
+  await expect(display).toHaveText('01:00');
+  await expect(status).toHaveText('');
+
+  await timer.getByLabel('Iniciar ao concluir série', { exact: true }).check();
+  await page.getByLabel('Repetições da série 1', { exact: true }).fill('10');
+  await page.getByLabel('Carga em kg da série 1', { exact: true }).fill('20');
+  await page.getByRole('button', { name: 'Concluir', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Feita', exact: true })).toHaveCount(1);
+  await expect(pause).toBeEnabled();
+  await page.evaluate(() =>
+    (window as unknown as { advanceClock: (ms: number) => void }).advanceClock(30_000),
+  );
+  await expect(display).toHaveText(/^00:(2[5-9]|30)$/);
+
+  await pause.click();
+  await expect(start).toBeEnabled();
+  await page.getByLabel('Repetições da série 2', { exact: true }).fill('10');
+  await page.getByLabel('Carga em kg da série 2', { exact: true }).fill('20');
+  await page.getByRole('button', { name: 'Concluir', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Feita', exact: true })).toHaveCount(2);
+  await expect(display).toHaveText(/^(01:00|00:59)$/);
+  await page.evaluate(() =>
+    (window as unknown as { advanceClock: (ms: number) => void }).advanceClock(30_000),
+  );
+  await expect(display).toHaveText(/^00:(2[5-9]|30)$/);
+
+  await reset.click();
+  await expect(display).toHaveText('01:00');
+  await page.getByRole('button', { name: 'Feita', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Feita', exact: true })).toHaveCount(2);
+  await page.waitForTimeout(400);
+  await expect(start).toBeEnabled();
+  await expect(pause).toBeDisabled();
+  await expect(display).toHaveText('01:00');
+
+  await page.getByRole('button', { name: 'Salvar rascunho da série 1', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Concluir', exact: true }).first()).toBeVisible();
+  await page.waitForTimeout(400);
+  await expect(start).toBeEnabled();
+  await expect(pause).toBeDisabled();
+  await expect(display).toHaveText('01:00');
+
+  await page.getByRole('button', { name: 'Concluir', exact: true }).first().click();
+  await expect(pause).toBeEnabled();
+  await page.evaluate(() =>
+    (window as unknown as { advanceClock: (ms: number) => void }).advanceClock(30_000),
+  );
+  await expect(display).toHaveText(/^00:(2[5-9]|30)$/);
+});
+
+test('overlapping tabs completing the same set start only one rest timer', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await createWorkout(page);
+  const other = await context.newPage();
+  await other.goto('/');
+  await navigate(other, 'Treinos');
+  for (const tab of [page, other]) {
+    await tab.getByLabel('Repetições da série 1', { exact: true }).fill('10');
+    await tab.getByLabel('Carga em kg da série 1', { exact: true }).fill('20');
+    await tab
+      .locator('.rest-timer')
+      .getByLabel('Iniciar ao concluir série', { exact: true })
+      .check();
+  }
+  await Promise.all([
+    page.getByRole('button', { name: 'Concluir', exact: true }).first().click(),
+    other.getByRole('button', { name: 'Concluir', exact: true }).first().click(),
+  ]);
+  await expect(page.getByRole('button', { name: 'Feita', exact: true })).toHaveCount(1);
+  await expect(other.getByRole('button', { name: 'Feita', exact: true })).toHaveCount(1);
+  const pauseIn = (tab: Page) =>
+    tab.locator('.rest-timer').getByRole('button', { name: 'Pausar', exact: true });
+  const startIn = (tab: Page) =>
+    tab.locator('.rest-timer').getByRole('button', { name: 'Iniciar', exact: true });
+  await expect
+    .poll(
+      async () =>
+        Number(await pauseIn(page).isEnabled()) + Number(await pauseIn(other).isEnabled()),
+    )
+    .toBe(1);
+  const running = (await pauseIn(page).isEnabled()) ? page : other;
+  const idle = running === page ? other : page;
+  await expect(startIn(idle)).toBeEnabled();
+  await expect(pauseIn(idle)).toBeDisabled();
+  await expect(idle.locator('.rest-timer-clock')).toHaveText('01:00');
+  await expect(startIn(running)).toBeDisabled();
+  await expect(pauseIn(running)).toBeEnabled();
+});
+
 test('main screens and workout editor have no detected WCAG A or AA violations', async ({
   page,
 }) => {
