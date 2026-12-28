@@ -392,6 +392,33 @@ export function mealNutrients(meal: Meal): Nutrients {
   ) as Nutrients;
 }
 
+export type ExerciseSummary = {
+  last: { reps: number | null; weight: number | null } | null;
+  maxWeight: number | null;
+};
+
+export function exerciseSummary(sessions: Session[], exerciseId: string): ExerciseSummary {
+  const completed = sessions
+    .filter((session) => session.completedAt !== null)
+    .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!));
+  let last: ExerciseSummary['last'] = null;
+  let maxWeight: number | null = null;
+  for (const session of completed) {
+    const sets = session.exercises
+      .filter((item) => item.exerciseId === exerciseId)
+      .flatMap((item) => item.sets.filter((set) => set.completed));
+    for (const set of sets) {
+      if (set.weight !== null && (maxWeight === null || set.weight > maxWeight))
+        maxWeight = set.weight;
+    }
+    if (last === null && sets.length > 0) {
+      const final = sets[sets.length - 1];
+      last = { reps: final.reps, weight: final.weight };
+    }
+  }
+  return { last, maxWeight };
+}
+
 export function dailyNutrients(meals: Meal[]): { totals: Nutrients; incomplete: boolean } {
   const totals: Nutrients = { calories: null, protein: null, carbs: null, fat: null };
   let incomplete = false;
