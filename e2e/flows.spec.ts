@@ -67,6 +67,33 @@ test('workout draft survives reload, completion builds history, snapshots surviv
   await expect(page.getByRole('button', { name: /Treino A de teste/ })).toHaveCount(1);
 });
 
+test('active workout shows last set and personal record from completed sessions', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await createWorkout(page);
+  const rows = page.locator('.exercise-card .set-row');
+  await rows.nth(0).getByLabel('Repetições da série 1', { exact: true }).fill('8');
+  await rows.nth(0).getByLabel('Carga em kg da série 1', { exact: true }).fill('45');
+  await rows.nth(0).getByRole('button', { name: 'Concluir', exact: true }).click();
+  await expect(rows.nth(0).getByRole('button', { name: 'Feita', exact: true })).toBeVisible();
+  await rows.nth(1).getByLabel('Repetições da série 2', { exact: true }).fill('10');
+  await rows.nth(1).getByLabel('Carga em kg da série 2', { exact: true }).fill('40');
+  await rows.nth(1).getByRole('button', { name: 'Concluir', exact: true }).click();
+  await expect(rows.nth(1).getByRole('button', { name: 'Feita', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Finalizar treino', exact: true }).click();
+  await expect(page.getByText('Em andamento', { exact: false })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Iniciar treino', exact: true }).click();
+  await expect(page.getByText('Em andamento', { exact: false })).toBeVisible();
+  const card = page.locator('.exercise-card').first();
+  await expect(
+    card.getByText('Último: 40 kg × 10 · Recorde: 45 kg', { exact: true }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+});
+
 test('nutrition scales values and preserves snapshots during food and daily corrections', async ({
   page,
 }) => {
