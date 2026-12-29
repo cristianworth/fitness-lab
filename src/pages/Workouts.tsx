@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, Dumbbell, Pencil, Play, Plus, Save, X } from 'lucide-react';
+import { exerciseSummary } from '../domain';
 import { loadState } from '../repository';
-import type { Command, Exercise, PageProps, Routine, RoutineItem, WorkoutSet } from '../types';
+import type {
+  Command,
+  Exercise,
+  PageProps,
+  Routine,
+  RoutineItem,
+  Session,
+  WorkoutSet,
+} from '../types';
 import { matchesSearch } from '../search';
 
 const blankExercise = (): Exercise => ({
@@ -17,6 +26,27 @@ const blankRoutine = (): Routine => ({
   exercises: [],
 });
 const numberValue = (value: string) => (value === '' ? null : Number(value));
+const formatLoad = (value: number) =>
+  new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(value);
+
+function ExerciseSummaryLine({
+  sessions,
+  exerciseId,
+}: {
+  sessions: Session[];
+  exerciseId: string;
+}) {
+  const summary = exerciseSummary(sessions, exerciseId);
+  const parts: string[] = [];
+  if (summary.last) {
+    const { reps, weight } = summary.last;
+    if (weight !== null && reps !== null) parts.push(`Último: ${formatLoad(weight)} kg × ${reps}`);
+    else if (weight !== null) parts.push(`Último: ${formatLoad(weight)} kg`);
+    else if (reps !== null) parts.push(`Último: ${reps} repetições`);
+  }
+  if (summary.maxWeight !== null) parts.push(`Recorde: ${formatLoad(summary.maxWeight)} kg`);
+  return parts.length ? <p className="muted small">{parts.join(' · ')}</p> : null;
+}
 
 function SetRow({
   set,
@@ -451,6 +481,7 @@ export default function Workouts({ state, dispatch, busy }: PageProps) {
                     <p className="planned-label">
                       Planejado: {item.plannedSets} séries × {item.plannedReps} repetições
                     </p>
+                    <ExerciseSummaryLine sessions={state.sessions} exerciseId={item.exerciseId} />
                   </div>
                   <span className="badge">
                     {item.sets.filter((set) => set.completed).length}/{item.sets.length}

@@ -4,13 +4,14 @@ import {
   createInitialState,
   dailyNutrients,
   dayInTimezone,
+  exerciseSummary,
   MAX_BACKUP_BYTES,
   mealNutrients,
   parseBackup,
   serializeBackup,
 } from './domain';
 import { stateAtBackupLimit } from './data/backup-fixture.test-helper';
-import type { AppState, Command, Food, Meal } from './types';
+import type { AppState, Command, Food, Meal, Session, WorkoutSet } from './types';
 
 const now = '2026-10-17T02:30:00.000Z';
 const later = '2026-10-17T03:30:00.000Z';
@@ -239,6 +240,99 @@ describe('workout commands', () => {
         set: { id: 'missing', reps: 1, weight: 0, completed: true },
       }),
     ).toThrow(/não encontrada/);
+  });
+});
+
+describe('exerciseSummary', () => {
+  const set = (
+    id: string,
+    reps: number | null,
+    weight: number | null,
+    completed = true,
+  ): WorkoutSet => ({ id, reps, weight, completed });
+  const session = (
+    id: string,
+    completedAt: string | null,
+    sets: WorkoutSet[],
+    exerciseId = 'squat',
+  ): Session => ({
+    id,
+    routineId: 'routine',
+    routineName: 'Treino A',
+    startedAt: completedAt ?? now,
+    completedAt,
+    day: '2026-10-16',
+    exercises: [
+      {
+        exerciseId,
+        name: 'Agachamento',
+        muscleGroup: 'Pernas',
+        bodyweight: false,
+        plannedSets: sets.length,
+        plannedReps: 10,
+        sets,
+      },
+    ],
+  });
+
+  it('ignores active sessions and unfinished sets, returning the latest set and highest load', () => {
+    const sessions = [
+      session('active', null, [set('a1', 12, 99)]),
+      session('newer', '2026-10-17T03:00:00.000Z', [
+        set('n1', 10, 40),
+        set('n2', 9, 40),
+        set('n3', 12, 60, false),
+      ]),
+      session('older', '2026-10-15T03:00:00.000Z', [
+        set('o1', 10, 30),
+        set('o2', 8, 45),
+        set('o3', 10, 80, false),
+      ]),
+    ];
+    expect(exerciseSummary(sessions, 'squat')).toEqual({
+      last: { reps: 9, weight: 40 },
+      maxWeight: 45,
+    });
+  });
+
+  it('keeps zero external load as a known record for bodyweight exercises', () => {
+    const sessions = [
+      session('bodyweight', '2026-10-17T03:00:00.000Z', [set('b1', 10, 0), set('b2', 8, 0)]),
+    ];
+    expect(exerciseSummary(sessions, 'squat')).toEqual({
+      last: { reps: 8, weight: 0 },
+      maxWeight: 0,
+    });
+  });
+
+  it('does not invent load when a completed set has null weight', () => {
+    const sessions = [
+      session('unknown', '2026-10-17T03:00:00.000Z', [set('u1', 10, null), set('u2', 8, null)]),
+    ];
+    expect(exerciseSummary(sessions, 'squat')).toEqual({
+      last: { reps: 8, weight: null },
+      maxWeight: null,
+    });
+  });
+
+  it('returns an empty summary without completed history for the exercise', () => {
+    const sessions = [
+      session('other-exercise', '2026-10-17T03:00:00.000Z', [set('x1', 10, 50)], 'bench'),
+      session('unfinished-only', '2026-10-16T03:00:00.000Z', [set('f1', 10, 50, false)]),
+    ];
+    expect(exerciseSummary(sessions, 'squat')).toEqual({ last: null, maxWeight: null });
+    expect(exerciseSummary([], 'squat')).toEqual({ last: null, maxWeight: null });
+  });
+
+  it('uses the most recent completed session with completed sets for the exercise', () => {
+    const sessions = [
+      session('latest-empty', '2026-10-18T03:00:00.000Z', [set('e1', 10, 70, false)]),
+      session('previous', '2026-10-17T03:00:00.000Z', [set('p1', 10, 35)]),
+    ];
+    expect(exerciseSummary(sessions, 'squat')).toEqual({
+      last: { reps: 10, weight: 35 },
+      maxWeight: 35,
+    });
   });
 });
 
